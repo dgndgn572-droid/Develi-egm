@@ -1,0 +1,258 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string;
+    }
+
+    function userEmailLower() {
+      return request.auth.token.email.lower();
+    }
+
+    function isSuperAdmin() {
+      return isVerifiedEmail()
+        && userEmailLower() == 'dgndgn572@gmail.com';
+    }
+
+    function isBuiltInAdmin() {
+      return isVerifiedEmail()
+        && (userEmailLower() == 'dgndgn572@gmail.com'
+          || userEmailLower() == 'develiemniyet@gmail.com');
+    }
+
+    function hasAdminEntry() {
+      return isVerifiedEmail()
+        && exists(/databases/$(database)/documents/allowedAdmins/$(userEmailLower()));
+    }
+
+    function isAuthorizedReader() {
+      return isBuiltInAdmin() || hasAdminEntry();
+    }
+
+    function isAuthorizedWriter() {
+      return isBuiltInAdmin()
+        || (hasAdminEntry()
+          && get(/databases/$(database)/documents/allowedAdmins/$(userEmailLower())).data.role == 'admin');
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSlotId(id) {
+      return id is string && id.size() >= 6 && id.size() <= 12 && id.matches('^slot_[0-9]+$');
+    }
+
+    function isValidEmailDocId(id) {
+      return id is string
+        && id.size() >= 5
+        && id.size() <= 120
+        && id.matches('^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$');
+    }
+
+    function isValidCrestUrl(val) {
+      return val is string
+        && val.size() <= 250000
+        && (val == '' || val.split(',')[0].matches('^data:image/(jpeg|jpg|png|webp);base64$'));
+    }
+
+    function isValidPhotoDataUrl(val) {
+      return val is string
+        && val.size() >= 10
+        && val.size() <= 200000
+        && val.split(',')[0].matches('^data:image/(jpeg|jpg|png|webp);base64$');
+    }
+
+    function isValidChartSettings(data) {
+      return data.ownerId is string
+        && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.mode is string
+        && (data.mode == 'hierarchy' || data.mode == 'free')
+        && isValidCrestUrl(data.leftCrestUrl)
+        && isValidCrestUrl(data.rightCrestUrl)
+        && data.lastSavedLabel is string && data.lastSavedLabel.size() <= 32
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPersonnelSlot(data) {
+      return data.ownerId is string
+        && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.slotNumber is number && data.slotNumber >= 1 && data.slotNumber <= 173
+        && data.sectionId is string && data.sectionId.size() >= 1 && data.sectionId.size() <= 48
+        && data.sectionId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.order is number && data.order >= 0 && data.order <= 500
+        && data.fullName is string && data.fullName.size() <= 120
+        && data.badgeNo is string && data.badgeNo.size() <= 40
+        && data.rank is string && data.rank.size() <= 80
+        && data.roleTitle is string && data.roleTitle.size() <= 100
+        && data.phone is string && data.phone.size() <= 40
+        && data.note is string && data.note.size() <= 300
+        && data.hasPhoto is bool
+        && data.freeX is number && data.freeX >= 0 && data.freeX <= 10000
+        && data.freeY is number && data.freeY >= 0 && data.freeY <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPersonnelPhoto(data, slotId) {
+      return data.ownerId is string
+        && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.slotId is string && data.slotId == slotId
+        && isValidSlotId(data.slotId)
+        && isValidPhotoDataUrl(data.dataUrl)
+        && data.fileName is string && data.fileName.size() <= 160
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAllowedAdmin(data, adminEmail) {
+      return data.email is string
+        && data.email == adminEmail
+        && isValidEmailDocId(data.email)
+        && data.email != 'dgndgn572@gmail.com'
+        && data.email != 'develiemniyet@gmail.com'
+        && data.label is string && data.label.size() <= 80
+        && data.role is string && (data.role == 'admin' || data.role == 'viewer')
+        && data.addedBy is string
+        && data.addedBy.size() >= 1 && data.addedBy.size() <= 128
+        && data.addedBy.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /allowedAdmins/{adminEmail} {
+      // A user may only check their own entry; only super admin can read any entry or list all.
+      allow get: if isValidEmailDocId(adminEmail)
+        && (isSuperAdmin() || (isVerifiedEmail() && userEmailLower() == adminEmail));
+      allow list: if isSuperAdmin();
+      allow create: if isSuperAdmin()
+        && isValidEmailDocId(adminEmail)
+        && incoming().keys().hasAll(['email', 'label', 'role', 'addedBy', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['email', 'label', 'role', 'addedBy', 'createdAt', 'updatedAt'])
+        && isValidAllowedAdmin(incoming(), adminEmail)
+        && incoming().addedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSuperAdmin()
+        && isValidEmailDocId(adminEmail)
+        && isValidAllowedAdmin(incoming(), adminEmail)
+        && incoming().email == existing().email
+        && incoming().addedBy == existing().addedBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['label', 'role', 'updatedAt']);
+      allow delete: if isSuperAdmin() && isValidEmailDocId(adminEmail);
+    }
+
+    match /settings/{settingId} {
+      allow get: if isAuthorizedReader() && isValidId(settingId) && settingId == 'main';
+      allow list: if false;
+      allow create: if isAuthorizedWriter()
+        && isValidId(settingId) && settingId == 'main'
+        && incoming().keys().hasAll([
+          'ownerId', 'mode', 'leftCrestUrl', 'rightCrestUrl', 'lastSavedLabel', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'mode', 'leftCrestUrl', 'rightCrestUrl', 'lastSavedLabel', 'createdAt', 'updatedAt'
+        ])
+        && isValidChartSettings(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAuthorizedWriter()
+        && isValidId(settingId) && settingId == 'main'
+        && isValidChartSettings(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'mode', 'leftCrestUrl', 'rightCrestUrl', 'lastSavedLabel', 'updatedAt'
+        ]);
+      allow delete: if isSuperAdmin() && isValidId(settingId) && settingId == 'main';
+    }
+
+    match /slots/{slotId} {
+      allow get: if isAuthorizedReader() && isValidSlotId(slotId);
+      allow list: if isAuthorizedReader();
+      allow create: if isAuthorizedWriter()
+        && isValidSlotId(slotId)
+        && incoming().keys().hasAll([
+          'ownerId', 'slotNumber', 'sectionId', 'order', 'fullName', 'badgeNo',
+          'rank', 'roleTitle', 'phone', 'note', 'hasPhoto', 'freeX', 'freeY',
+          'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'slotNumber', 'sectionId', 'order', 'fullName', 'badgeNo',
+          'rank', 'roleTitle', 'phone', 'note', 'hasPhoto', 'freeX', 'freeY',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidPersonnelSlot(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAuthorizedWriter()
+        && isValidSlotId(slotId)
+        && isValidPersonnelSlot(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().slotNumber == existing().slotNumber
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'sectionId', 'order', 'fullName', 'badgeNo', 'rank', 'roleTitle',
+          'phone', 'note', 'hasPhoto', 'freeX', 'freeY', 'updatedAt'
+        ]);
+      allow delete: if isAuthorizedWriter() && isValidSlotId(slotId);
+    }
+
+    match /photos/{slotId} {
+      allow get: if isAuthorizedReader() && isValidSlotId(slotId);
+      allow list: if isAuthorizedReader();
+      allow create: if isAuthorizedWriter()
+        && isValidSlotId(slotId)
+        && incoming().keys().hasAll([
+          'ownerId', 'slotId', 'dataUrl', 'fileName', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'slotId', 'dataUrl', 'fileName', 'createdAt', 'updatedAt'
+        ])
+        && isValidPersonnelPhoto(incoming(), slotId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAuthorizedWriter()
+        && isValidSlotId(slotId)
+        && isValidPersonnelPhoto(incoming(), slotId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().slotId == existing().slotId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'dataUrl', 'fileName', 'updatedAt'
+        ]);
+      allow delete: if isAuthorizedWriter() && isValidSlotId(slotId);
+    }
+  }
+}

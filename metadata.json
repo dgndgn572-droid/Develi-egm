@@ -1,0 +1,6 @@
+{
+  "name": "Develi Şükrü Köse Polis Merkez Amirliği - Teşkilat Şeması",
+  "description": "173 kutuluk özel personel teşkilat şeması, serbest yerleştirme, toplu fotoğraf yükleme, JSON yedekleme ve yazdırma uygulaması.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

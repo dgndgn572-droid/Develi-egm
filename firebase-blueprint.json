@@ -1,0 +1,250 @@
+{
+  "entities": {
+    "ChartSettings": {
+      "title": "ChartSettings",
+      "description": "Global configuration and custom emblem settings for the Develi Şükrü Köse Polis Merkez Amirliği organizational chart.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the authorized owner account."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["hierarchy", "free"],
+          "description": "Active workspace layout mode."
+        },
+        "leftCrestUrl": {
+          "type": "string",
+          "maxLength": 250000,
+          "description": "Optional compressed custom data URL for the left emblem."
+        },
+        "rightCrestUrl": {
+          "type": "string",
+          "maxLength": 250000,
+          "description": "Optional compressed custom data URL for the right emblem."
+        },
+        "lastSavedLabel": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Formatted local time string of last save."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when settings document was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest update."
+        }
+      },
+      "required": ["ownerId", "mode", "leftCrestUrl", "rightCrestUrl", "lastSavedLabel", "createdAt", "updatedAt"]
+    },
+    "PersonnelSlot": {
+      "title": "PersonnelSlot",
+      "description": "Individual personnel box (1..173) containing assignment, identity metadata, and free-placement coordinates.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the authorized owner account."
+        },
+        "slotNumber": {
+          "type": "number",
+          "description": "Fixed box number between 1 and 173."
+        },
+        "sectionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Assigned unit identifier or 'pool'."
+        },
+        "order": {
+          "type": "number",
+          "description": "Ordering index inside the assigned unit or pool."
+        },
+        "fullName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Full name of the assigned personnel."
+        },
+        "badgeNo": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Official registration / sicil number."
+        },
+        "rank": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Official police rank."
+        },
+        "roleTitle": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Role or duty title inside the unit."
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Optional contact telephone."
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional short note."
+        },
+        "hasPhoto": {
+          "type": "boolean",
+          "description": "Indicates whether a matching photo document exists in the photos collection."
+        },
+        "freeX": {
+          "type": "number",
+          "description": "Horizontal coordinate for free-placement mode."
+        },
+        "freeY": {
+          "type": "number",
+          "description": "Vertical coordinate for free-placement mode."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "slotNumber",
+        "sectionId",
+        "order",
+        "fullName",
+        "badgeNo",
+        "rank",
+        "roleTitle",
+        "phone",
+        "note",
+        "hasPhoto",
+        "freeX",
+        "freeY",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PersonnelPhoto": {
+      "title": "PersonnelPhoto",
+      "description": "Compressed portrait thumbnail image stored separately from slot metadata to keep documents small.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the authorized owner account."
+        },
+        "slotId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^slot_[0-9]+$",
+          "description": "Document ID matching the parent PersonnelSlot."
+        },
+        "dataUrl": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 200000,
+          "description": "Compressed JPEG/WebP base64 data URL."
+        },
+        "fileName": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Original uploaded file name."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["ownerId", "slotId", "dataUrl", "fileName", "createdAt", "updatedAt"]
+    },
+    "AllowedAdmin": {
+      "title": "AllowedAdmin",
+      "description": "Authorized Google account allowed to view or manage the shared organizational chart.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120,
+          "pattern": "^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$",
+          "description": "Lowercase verified Google email address."
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Optional note or role label for this account."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "viewer"],
+          "description": "Access level: admin can edit, viewer is read-only."
+        },
+        "addedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the super admin who added this entry."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["email", "label", "role", "addedBy", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/ChartSettings" },
+      "description": "Singleton chart settings and custom emblems accessible only to the verified owner email."
+    },
+    "/slots/{slotId}": {
+      "schema": { "$ref": "#/entities/PersonnelSlot" },
+      "description": "Individual personnel boxes (1..173) containing assignment and coordinate metadata."
+    },
+    "/photos/{slotId}": {
+      "schema": { "$ref": "#/entities/PersonnelPhoto" },
+      "description": "Compressed portrait photos stored per personnel slot to stay well below document size caps."
+    },
+    "/allowedAdmins/{adminEmail}": {
+      "schema": { "$ref": "#/entities/AllowedAdmin" },
+      "description": "Allowlist of additional Google accounts authorized by the super admin."
+    }
+  }
+}
