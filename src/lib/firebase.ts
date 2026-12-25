@@ -19,12 +19,16 @@ import {
   getDocFromServer,
   getDocs,
   getFirestore,
+  initializeFirestore,
   limit,
+  persistentLocalCache,
+  persistentMultipleTabManager,
   query,
   serverTimestamp,
   setDoc,
   updateDoc,
   writeBatch,
+  type Firestore,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import {
@@ -43,7 +47,33 @@ import type {
 import { formatTimeNow } from '../utils/image';
 
 const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+
+function createFirestoreClient(): Firestore {
+  try {
+    return initializeFirestore(
+      app,
+      {
+        experimentalAutoDetectLongPolling: true,
+        localCache: persistentLocalCache({
+          tabManager: persistentMultipleTabManager(),
+        }),
+      },
+      firebaseConfig.firestoreDatabaseId
+    );
+  } catch {
+    try {
+      return initializeFirestore(
+        app,
+        { experimentalAutoDetectLongPolling: true },
+        firebaseConfig.firestoreDatabaseId
+      );
+    } catch {
+      return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+    }
+  }
+}
+
+export const db = createFirestoreClient();
 export const auth = getAuth(app);
 
 const googleProvider = new GoogleAuthProvider();
@@ -101,12 +131,33 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
+export function isOfflineOrUnavailableError(error: unknown): boolean {
+  if (!error) return false;
+  const code =
+    typeof error === 'object' && 'code' in error ? String((error as { code?: unknown }).code) : '';
+  const message =
+    error instanceof Error
+      ? error.message.toLowerCase()
+      : typeof error === 'string'
+      ? error.toLowerCase()
+      : '';
+  return (
+    code === 'unavailable' ||
+    code === 'deadline-exceeded' ||
+    message.includes('the client is offline') ||
+    message.includes('client is offline') ||
+    message.includes('could not reach cloud firestore') ||
+    message.includes('code=unavailable') ||
+    message.includes('network-request-failed')
+  );
+}
+
 async function testConnection(): Promise<void> {
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
+    if (isOfflineOrUnavailableError(error)) {
+      console.warn('Firestore backend temporarily unreachable; operating with local cache/retry.');
     }
   }
 }
@@ -368,6 +419,11 @@ export async function loadChartData(): Promise<{
       };
     }
   } catch (error) {
+    if (isOfflineOrUnavailableError(error)) {
+      const offlineErr = new Error('FIRESTORE_OFFLINE');
+      (offlineErr as Error & { code?: string }).code = 'unavailable';
+      throw offlineErr;
+    }
     handleFirestoreError(error, OperationType.GET, 'settings/main');
   }
 
@@ -399,6 +455,11 @@ export async function loadChartData(): Promise<{
       }
     });
   } catch (error) {
+    if (isOfflineOrUnavailableError(error)) {
+      const offlineErr = new Error('FIRESTORE_OFFLINE');
+      (offlineErr as Error & { code?: string }).code = 'unavailable';
+      throw offlineErr;
+    }
     handleFirestoreError(error, OperationType.LIST, 'slots');
   }
 
@@ -417,6 +478,11 @@ export async function loadChartData(): Promise<{
       }
     });
   } catch (error) {
+    if (isOfflineOrUnavailableError(error)) {
+      const offlineErr = new Error('FIRESTORE_OFFLINE');
+      (offlineErr as Error & { code?: string }).code = 'unavailable';
+      throw offlineErr;
+    }
     handleFirestoreError(error, OperationType.LIST, 'photos');
   }
 

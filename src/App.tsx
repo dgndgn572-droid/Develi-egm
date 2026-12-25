@@ -10,10 +10,12 @@ import {
   LogOut,
   Move,
   Printer,
+  RefreshCw,
   RotateCcw,
   ShieldCheck,
   Trash2,
   Upload,
+  WifiOff,
   X,
 } from 'lucide-react';
 import { AdminManagementModal } from './components/AdminManagementModal';
@@ -38,6 +40,7 @@ import {
 import {
   clearAllCloudData,
   deletePhotoRecord,
+  isOfflineOrUnavailableError,
   loadChartData,
   logoutUser,
   mapAuthError,
@@ -86,6 +89,8 @@ export default function App() {
   } | null>(null);
 
   const [dataLoading, setDataLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
   const settingsExistsRef = useRef(false);
 
@@ -173,6 +178,7 @@ export default function App() {
     if (!user) return;
     let active = true;
     setDataLoading(true);
+    setLoadError(null);
 
     loadChartData()
       .then((loaded) => {
@@ -181,10 +187,18 @@ export default function App() {
         setSettings(loaded.settings);
         setSlots(loaded.slots);
         setPhotos(loaded.photos);
+        setLoadError(null);
       })
       .catch((err) => {
-        console.error(err);
-        showToast('Veriler yüklenirken hata oluştu.');
+        if (!active) return;
+        if (isOfflineOrUnavailableError(err)) {
+          setLoadError(
+            'Bulut veritabanına şu an ulaşılamıyor. İnternet bağlantınızı kontrol edip tekrar deneyin.'
+          );
+        } else {
+          console.error(err);
+          setLoadError('Veriler yüklenirken bir hata oluştu. Lütfen tekrar deneyin.');
+        }
       })
       .finally(() => {
         if (active) setDataLoading(false);
@@ -193,7 +207,16 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [user, showToast]);
+  }, [user, loadAttempt]);
+
+  useEffect(() => {
+    if (!user || !loadError) return;
+    const handleOnline = () => {
+      setLoadAttempt((n) => n + 1);
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, [user, loadError]);
 
   // Escape cancels move mode or closes active modal
   useEffect(() => {
@@ -1177,6 +1200,22 @@ export default function App() {
 
       {/* Main Content */}
       <main className="flex-1 max-w-[1800px] w-full mx-auto px-4 sm:px-6 py-4 print-only-full">
+        {loadError && !dataLoading && (
+          <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-[#FFFBEB] border border-[#FDE68A] rounded-lg text-xs text-[#92400E]">
+            <div className="flex items-center gap-2">
+              <WifiOff className="w-4 h-4 shrink-0" />
+              <span className="font-medium">{loadError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setLoadAttempt((n) => n + 1)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 font-semibold text-[#0B2545] bg-white border border-[#FCD34D] rounded-md hover:bg-[#FEF3C7] transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              Tekrar Dene
+            </button>
+          </div>
+        )}
         {dataLoading ? (
           <div className="bg-white border border-[#DDE3EC] rounded-lg p-12 text-center">
             <div className="w-8 h-8 border-2 border-[#DDE3EC] border-t-[#0B2545] rounded-full animate-spin mx-auto mb-3" />
